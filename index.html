@@ -242,7 +242,7 @@
         <div id="payouts" class="muted" style="margin-top:8px"></div>
 
         <h3>☁️ Account</h3>
-        <p class="muted">Every save goes to the online database. Signed in as <b id="who"></b>.</p>
+        <p class="muted" id="where">Every save goes to the online database. Signed in as <b id="who"></b>.</p>
         <button class="btn small secondary" id="signOut">Sign out of this device</button>
 
         <h3>🗂️ Backup</h3>
@@ -407,11 +407,36 @@ function showQuote() {
   $('quoteSub').textContent = 'Each firefly in the treehouse is one day of your streak. How many can you light up?';
 }
 
+// Stand-in for the database that saves on this device only.
+function localStore() {
+  const read = () => JSON.parse(localStorage.getItem(OLD_KEY) || 'null') || { entries: {}, payouts: [] };
+  const write = d => localStorage.setItem(OLD_KEY, JSON.stringify(d));
+  const ok = data => Promise.resolve({ data, error: null });
+  return {
+    isLocal: true,
+    from(table) {
+      const q = {
+        select: () => q,
+        order: () => {
+          const d = read();
+          return ok(table === 'days'
+            ? Object.entries(d.entries).map(([day, e]) => ({ day, ...e }))
+            : d.payouts.map((p, i) => ({ id: i + 1, paid_on: p.date, amount: p.amount })));
+        },
+        upsert: rows => { const d = read(); rows.forEach(r => d.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note }); write(d); return ok(null); },
+        insert: rows => { const d = read(); rows.forEach(r => d.payouts.push({ date: r.paid_on, amount: r.amount })); write(d); return ok(null); }
+      };
+      return q;
+    },
+    auth: { signOut: async () => {} }
+  };
+}
+
 async function enterApp(session) {
   user = session.user;
-  $('who').textContent = user.email;
+  if ($('who')) $('who').textContent = user.email;
   show('app');
-  try { await loadAll(); await migrateOldData(); }
+  try { await loadAll(); if (!sb.isLocal) await migrateOldData(); }
   catch (e) { toast('Could not load data: ' + e.message); }
   render(); loadDay($('date').value);
 }
@@ -500,7 +525,16 @@ $('date').value = today(); $('date').max = today();
 showQuote(); drawFireflies(0);
 (async () => {
   const cfg = window.STAR_CONFIG || {};
-  if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return show('setup');
+  if (!cfg.supabaseUrl || !cfg.supabaseKey) {
+    // Database not connected yet: keep the data on this device, in the old format,
+    // so it moves into the database automatically once config.js is filled in.
+    sb = localStore();
+    $('signOut').hidden = true;
+    const started = enterApp({ user: { id: 'local', email: 'this device' } });
+    $('where').textContent = 'The online database is not connected yet, so saves are kept in this browser only. Download a backup now and then.';
+    return started;
+  }
+  if (!window.supabase) return show('setup');
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
   const { data } = await sb.auth.getSession();
   if (data.session) enterApp(data.session); else show('login');
