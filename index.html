@@ -72,6 +72,16 @@
   .muted { color: var(--muted); font-size: .88rem; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff2cc; font-size: .8rem; }
 </style>
+<script>
+  // Fit the page to the window: on wide screens, scale everything up (like browser zoom)
+  // so the 800px-wide layout fills the width. Phones and small windows stay at 100%.
+  function fitToScreen() {
+    const z = Math.min(2.5, Math.max(1, window.innerWidth / 820));
+    document.documentElement.style.zoom = z.toFixed(3);
+  }
+  fitToScreen();
+  window.addEventListener('resize', fitToScreen);
+</script>
 </head>
 <body>
 <header>
