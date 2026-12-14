@@ -6,16 +6,32 @@
 <title>My Star Credits</title>
 <style>
   :root {
-    --bg: #fdf8f3; --card: #ffffff; --ink: #2b2b3a; --muted: #6b6b7b;
-    --accent: #7c5cff; --good: #1f9d6b; --bad: #d64545; --line: #ece6df;
+    --bg: #f4ecd8; --card: #fffaf0; --ink: #2f2a22; --muted: #74684f;
+    --accent: #2f7d4f; --wood: #8b5a2b; --gold: #e8a923; --good: #2f7d4f; --bad: #c4453a; --line: #e6d9bb;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 20px 16px 8px; text-align: center; }
-  h1 { margin: 0; font-size: 1.7rem; }
-  .sub { color: var(--muted); margin-top: 4px; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink);
+    background-image: radial-gradient(#e9dcbc 1px, transparent 1px); background-size: 18px 18px; }
+  h1, h2, h3, .stat .v, .total { font-family: Georgia, "Palatino Linotype", serif; }
+  header { position: relative; max-width: 760px; margin: 0 auto; }
+  header svg { display: block; width: 100%; height: auto; border-radius: 0 0 24px 24px; }
+  .title { position: absolute; left: 0; right: 0; top: 14px; text-align: center; color: #fff8e1; text-shadow: 0 2px 6px rgba(0,0,0,.45); pointer-events: none; }
+  h1 { margin: 0; font-size: clamp(1.4rem, 5vw, 2.1rem); }
+  .sub { margin-top: 2px; font-style: italic; opacity: .95; }
+  @media (max-width: 520px) {
+    .title { position: static; background: #2b3a67; padding: 10px 8px 12px; border-radius: 0 0 20px 20px; margin-top: -2px; }
+    header svg { border-radius: 0; }
+    .bar .a { display: none; }
+    .quote { flex-direction: column; text-align: center; }
+  }
+  .firefly { animation: glow 2.6s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+  .quote { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #fff7df, #f3e6c4); border: 2px solid #d9c08a; }
+  .quote svg { flex: 0 0 72px; }
+  .quote .q { font-family: Georgia, serif; font-size: 1.08rem; font-style: italic; }
+  .quote .k { color: var(--muted); font-size: .82rem; margin-top: 6px; }
   main { max-width: 760px; margin: 0 auto; padding: 8px 16px 48px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 0 #e2d3ae; padding: 18px; margin: 14px 0; }
   .card h2 { margin: 0 0 12px; font-size: 1.15rem; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
   .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; }
@@ -26,7 +42,7 @@
   .task .name { font-weight: 600; }
   .task .hint { color: var(--muted); font-size: .85rem; }
   .stepper { display: flex; align-items: center; gap: 8px; }
-  .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #f5f1ff; font-size: 1.2rem; cursor: pointer; }
+  .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #e8f3ea; font-size: 1.2rem; cursor: pointer; }
   .stepper span { min-width: 24px; text-align: center; font-weight: 700; font-size: 1.1rem; }
   input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); cursor: pointer; }
   .task.neg input[type=checkbox] { accent-color: var(--bad); }
@@ -37,19 +53,19 @@
   .row > * { flex: 1; }
   .total { font-size: 1.3rem; font-weight: 700; text-align: center; margin: 14px 0 6px; }
   .btn { background: var(--accent); color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; }
-  .btn.secondary { background: #efeaff; color: var(--accent); }
+  .btn.secondary { background: #e3efe5; color: var(--accent); }
   .btn.small { width: auto; padding: 8px 14px; font-size: .9rem; }
   .pos { color: var(--good); } .neg-t { color: var(--bad); }
   table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
   th { color: var(--muted); font-weight: 600; }
   td.num, th.num { text-align: right; }
-  .bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-top: 8px; }
-  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-  .bar .b { width: 100%; background: var(--accent); border-radius: 6px 6px 0 0; min-height: 2px; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; overflow: hidden; height: 120px; padding-top: 8px; }
+  .bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar .b { width: 100%; background: linear-gradient(#4f9d68, var(--accent)); border-radius: 6px 6px 0 0; min-height: 2px; }
   .bar .b.neg { background: var(--bad); }
   .bar .d { font-size: .72rem; color: var(--muted); margin-top: 4px; }
-  .bar .a { font-size: .72rem; margin-bottom: 2px; }
+  .bar .a { font-size: .65rem; margin-bottom: 2px; white-space: nowrap; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   .toast.show { opacity: 1; }
   details summary { cursor: pointer; font-weight: 600; }
@@ -59,8 +75,73 @@
 </head>
 <body>
 <header>
-  <h1>⭐ My Star Credits</h1>
-  <div class="sub">Do a little better every day!</div>
+  <svg viewBox="0 0 760 320" role="img" aria-label="A magical treehouse in a big oak tree at dusk, with fireflies and a stack of books">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2b3a67"/><stop offset=".55" stop-color="#6b5b95"/><stop offset="1" stop-color="#f0a868"/>
+      </linearGradient>
+      <radialGradient id="win" cx=".5" cy=".5" r=".6">
+        <stop offset="0" stop-color="#fff4b8"/><stop offset="1" stop-color="#f2b33d"/>
+      </radialGradient>
+      <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fff2a8" stop-opacity=".9"/><stop offset="1" stop-color="#fff2a8" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="760" height="320" fill="url(#sky)"/>
+    <!-- stars -->
+    <g fill="#fff8d6">
+      <circle cx="60" cy="40" r="1.6"/><circle cx="130" cy="90" r="1.2"/><circle cx="210" cy="30" r="1.8"/><circle cx="300" cy="75" r="1.1"/>
+      <circle cx="470" cy="28" r="1.4"/><circle cx="560" cy="70" r="1.7"/><circle cx="700" cy="36" r="1.3"/><circle cx="640" cy="110" r="1.1"/>
+      <path d="M95 140 l3 7 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1z"/>
+      <path d="M690 150 l2.4 5.6 5.6 .8 -4 4 .8 5.6 -4.8 -2.4 -4.8 2.4 .8 -5.6 -4 -4 5.6 -.8z"/>
+    </g>
+    <!-- moon -->
+    <circle cx="640" cy="200" r="34" fill="#fff3c4" opacity=".95"/><circle cx="654" cy="190" r="30" fill="#7d6a9c" opacity=".55"/>
+    <!-- hills -->
+    <path d="M0 270 Q120 225 250 258 T520 250 T760 240 V320 H0z" fill="#3e6b48"/>
+    <path d="M0 292 Q160 262 330 286 T760 276 V320 H0z" fill="#2c5236"/>
+    <!-- trunk and branches -->
+    <path d="M335 320 C345 260 350 230 345 175 L415 175 C410 230 418 265 440 320z" fill="#6e4423"/>
+    <path d="M352 200 C320 190 300 170 285 150" stroke="#6e4423" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path d="M405 195 C440 185 465 165 480 140" stroke="#6e4423" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path d="M370 240 q-4 30 6 60 M392 230 q6 40 0 80" stroke="#5a371b" stroke-width="3" fill="none"/>
+    <!-- leafy canopy -->
+    <g fill="#3f8a4f">
+      <circle cx="270" cy="120" r="58"/><circle cx="380" cy="80" r="74"/><circle cx="490" cy="118" r="60"/>
+      <circle cx="320" cy="150" r="46"/><circle cx="445" cy="155" r="48"/>
+    </g>
+    <g fill="#57a865" opacity=".9">
+      <circle cx="250" cy="100" r="26"/><circle cx="360" cy="52" r="32"/><circle cx="505" cy="96" r="26"/><circle cx="420" cy="60" r="22"/>
+    </g>
+    <!-- treehouse -->
+    <rect x="318" y="182" width="124" height="10" rx="3" fill="#5a371b"/>
+    <rect x="330" y="118" width="100" height="66" fill="#b5773e"/>
+    <g stroke="#8b5a2b" stroke-width="2"><line x1="330" y1="135" x2="430" y2="135"/><line x1="330" y1="152" x2="430" y2="152"/><line x1="330" y1="169" x2="430" y2="169"/></g>
+    <path d="M318 122 L380 84 L442 122z" fill="#9c3d2e"/><path d="M318 122 L380 84 L442 122" fill="none" stroke="#6f2a20" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="345" y="134" width="28" height="26" rx="4" fill="url(#win)" stroke="#5a371b" stroke-width="3"/>
+    <line x1="359" y1="134" x2="359" y2="160" stroke="#5a371b" stroke-width="2"/>
+    <path d="M392 184 V146 a12 12 0 0 1 24 0 V184z" fill="#6e4423" stroke="#5a371b" stroke-width="2"/>
+    <circle cx="410" cy="166" r="2" fill="#f2c14e"/>
+    <circle cx="359" cy="147" r="34" fill="url(#halo)" opacity=".5"/>
+    <!-- rope ladder -->
+    <g stroke="#d8b47a" stroke-width="2.5"><line x1="398" y1="192" x2="392" y2="300"/><line x1="414" y1="192" x2="420" y2="300"/></g>
+    <g stroke="#d8b47a" stroke-width="3">
+      <line x1="397" y1="208" x2="415" y2="208"/><line x1="396" y1="226" x2="416" y2="226"/><line x1="395" y1="244" x2="417" y2="244"/>
+      <line x1="394" y1="262" x2="418" y2="262"/><line x1="393" y1="280" x2="419" y2="280"/>
+    </g>
+    <!-- stack of books -->
+    <g transform="translate(470 262)">
+      <rect x="0" y="22" width="70" height="14" rx="2" fill="#2f6f9f"/><rect x="6" y="8" width="62" height="14" rx="2" fill="#c4453a"/>
+      <rect x="2" y="-6" width="58" height="14" rx="2" fill="#e8a923"/>
+      <g fill="#fff3c4"><rect x="8" y="27" width="40" height="3"/><rect x="14" y="13" width="34" height="3"/><rect x="10" y="-1" width="30" height="3"/></g>
+    </g>
+    <!-- fireflies: one glows for each day of the streak -->
+    <g id="fireflies"></g>
+  </svg>
+  <div class="title">
+    <h1>⭐ My Star Credits</h1>
+    <div class="sub">Every day is a new adventure!</div>
+  </div>
 </header>
 <main>
   <section class="card" id="setup" hidden>
@@ -77,6 +158,21 @@
   </section>
 
   <div id="app" hidden>
+  <section class="card quote">
+    <svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
+      <circle cx="36" cy="36" r="34" fill="#2f7d4f"/>
+      <path d="M14 26 Q25 20 36 26 V54 Q25 48 14 54z" fill="#fffaf0"/>
+      <path d="M58 26 Q47 20 36 26 V54 Q47 48 58 54z" fill="#f3e6c4"/>
+      <path d="M36 26 V54" stroke="#8b5a2b" stroke-width="2"/>
+      <g stroke="#c9b48a" stroke-width="1.5"><line x1="19" y1="33" x2="31" y2="31"/><line x1="19" y1="39" x2="31" y2="37"/><line x1="41" y1="31" x2="53" y2="33"/><line x1="41" y1="37" x2="53" y2="39"/></g>
+      <path d="M36 8 l2.5 5.5 6 .7 -4.5 4 1.3 6 -5.3 -3 -5.3 3 1.3 -6 -4.5 -4 6 -.7z" fill="#e8a923"/>
+    </svg>
+    <div>
+      <div class="q" id="quote"></div>
+      <div class="k" id="quoteSub"></div>
+    </div>
+  </section>
+
   <section class="stats">
     <div class="stat"><div class="v" id="balance">$0.00</div><div class="l">Balance to be paid</div></div>
     <div class="stat"><div class="v" id="week">$0.00</div><div class="l">This week</div></div>
@@ -255,6 +351,7 @@ function render() {
   let streak = 0, d = db.entries[today()] ? today() : addDays(today(), -1);
   while (db.entries[d] && dayTotal(db.entries[d]) > 0) { streak++; d = addDays(d, -1); }
   $('streak').textContent = streak + ' 🔥';
+  drawFireflies(streak);
   $('best').textContent = money(dates.length ? Math.max(...dates.map(d => dayTotal(db.entries[d]))) : 0);
 
   const days = [...Array(14)].map((_, i) => addDays(today(), i - 13));
@@ -279,6 +376,35 @@ function render() {
   $('payouts').innerHTML = db.payouts.length
     ? 'Paid so far: ' + db.payouts.slice().reverse().map(p => `${p.date} ${money(p.amount)}`).join(' · ')
     : 'No payouts yet.';
+}
+
+// ---------- treehouse magic ----------
+const QUOTES = [
+  'Every page you read is a door to a new adventure.',
+  'Small steps every day climb the tallest tree.',
+  'Brave explorers try again when something is hard.',
+  'Your brain grows stronger every time you practise.',
+  'A tricky problem is just a puzzle waiting for you.',
+  "Mistakes are clues. Follow them and you'll find the answer.",
+  'Today is a fresh page. Fill it with something great.',
+  'Kind hearts and curious minds make the best adventurers.',
+  'One more problem, one more page, one more star.',
+  'The treehouse lights up a little more each good day.',
+  'Keep going! The best part of the story is still ahead.',
+  "You don't have to be perfect, just a little better than yesterday."
+];
+const FLY_SPOTS = [[120,210],[200,160],[560,150],[610,250],[250,240],[520,210],[150,120],[690,200],[300,205],[470,235],[90,250],[575,95],[230,80],[660,130],[500,60]];
+
+function drawFireflies(streak) {
+  const n = Math.min(FLY_SPOTS.length, Math.max(2, streak));
+  $('fireflies').innerHTML = FLY_SPOTS.slice(0, n).map(([x, y], i) =>
+    `<g class="firefly" style="animation-delay:${(i * 0.37) % 2.6}s"><circle cx="${x}" cy="${y}" r="9" fill="url(#halo)"/><circle cx="${x}" cy="${y}" r="2.6" fill="#fff6a0"/></g>`).join('');
+}
+
+function showQuote() {
+  const n = Math.floor(Date.now() / 86400000);
+  $('quote').textContent = QUOTES[n % QUOTES.length];
+  $('quoteSub').textContent = 'Each firefly in the treehouse is one day of your streak. How many can you light up?';
 }
 
 async function enterApp(session) {
@@ -371,6 +497,7 @@ $('importFile').onchange = async e => {
 
 // ---------- start ----------
 $('date').value = today(); $('date').max = today();
+showQuote(); drawFireflies(0);
 (async () => {
   const cfg = window.STAR_CONFIG || {};
   if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return show('setup');
