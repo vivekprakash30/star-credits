@@ -24,6 +24,33 @@
     .bar .a { display: none; }
     .quote { flex-direction: column; text-align: center; }
   }
+  .goal-top { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .jar { font-size: 2.4rem; }
+  .meter { height: 18px; background: #efe4c8; border-radius: 999px; overflow: hidden; border: 1px solid #dccb9c; }
+  .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, #e8a923, #f6d365); border-radius: 999px; transition: width .6s; }
+  .lock-note { background: #fff3d6; border: 1px dashed #d9b45a; border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: .9rem; }
+  #entryFields.locked { opacity: .5; }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .badge-item { text-align: center; padding: 8px 4px; border-radius: 12px; background: #f4eedf; filter: grayscale(1); opacity: .55; }
+  .badge-item.got { filter: none; opacity: 1; background: #fff3c9; box-shadow: 0 0 0 2px #e8c35a inset; }
+  .sticker { font-size: 1.9rem; }
+  .bn { font-weight: 700; font-size: .78rem; margin-top: 2px; }
+  .bd { font-size: .72rem; color: var(--muted); }
+  .bonus-row td { background: #f3f9ee; }
+  .x { border: none; background: #f6d9d5; color: var(--bad); border-radius: 50%; width: 22px; height: 22px; cursor: pointer; margin-left: 4px; }
+  select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .report { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+  .ri { background: #f7f1e1; border-radius: 12px; padding: 10px; text-align: center; }
+  .rv { font-family: Georgia, serif; font-size: 1.35rem; font-weight: 700; }
+  .rl { font-size: .8rem; color: var(--muted); }
+  .print-only { display: none; }
+  @media print {
+    body.print-report * { visibility: hidden; }
+    body.print-report #reportCard, body.print-report #reportCard * { visibility: visible; }
+    body.print-report #reportCard { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; }
+    body.print-report .no-print { display: none; }
+    body.print-report .print-only { display: block; }
+  }
   .firefly { animation: glow 2.6s ease-in-out infinite; }
   @keyframes glow { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
   .quote { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #fff7df, #f3e6c4); border: 2px solid #d9c08a; }
@@ -185,9 +212,20 @@
 
   <section class="stats">
     <div class="stat"><div class="v" id="balance">$0.00</div><div class="l">Balance to be paid</div></div>
-    <div class="stat"><div class="v" id="week">$0.00</div><div class="l">This week</div></div>
+    <div class="stat"><div class="v" id="week">$0.00</div><div class="l" id="weekLabel">This week</div></div>
     <div class="stat"><div class="v" id="streak">0 🔥</div><div class="l">Day streak</div></div>
     <div class="stat"><div class="v" id="best">$0.00</div><div class="l">Best day</div></div>
+  </section>
+
+  <section class="card goal" id="goalCard">
+    <div class="goal-top">
+      <div class="jar" aria-hidden="true">🫙</div>
+      <div style="flex:1">
+        <h2 style="margin:0" id="goalTitle">🎯 Saving goal</h2>
+        <div class="muted" id="goalText"></div>
+      </div>
+    </div>
+    <div class="meter"><div id="goalBar"></div></div>
   </section>
 
   <section class="card">
@@ -195,7 +233,9 @@
     <div class="row" style="margin-bottom:6px">
       <label>Date <input type="date" id="date"></label>
     </div>
+    <div class="lock-note" id="lockNote" hidden>🔒 Days before yesterday are locked. A parent can unlock them in the Parent area.</div>
 
+    <div id="entryFields">
     <div class="task">
       <div><div class="name">📘 Beast Academy</div><div class="hint">25¢ for each full hour</div></div>
       <div class="stepper"><button data-k="ba" data-d="-1">−</button><span id="ba">0</span><button data-k="ba" data-d="1">+</button></div>
@@ -215,9 +255,16 @@
     <div style="margin-top:10px">
       <input type="text" id="note" placeholder="Note (optional): what went well today?">
     </div>
+    </div>
 
     <div class="total">Today: <span id="dayTotal">$0.00</span></div>
     <button class="btn" id="save">Save my day</button>
+  </section>
+
+  <section class="card">
+    <h2>🏅 My badges</h2>
+    <p class="muted" style="margin-top:-6px">Bonus: 5 or more good days in a week (Monday–Sunday) earns a <b>+50¢ great-week bonus</b>.</p>
+    <div class="badges" id="badges"></div>
   </section>
 
   <section class="card">
@@ -233,23 +280,55 @@
         <tbody id="history"></tbody>
       </table>
     </div>
-    <p class="muted">Tap a row to open that day and change it.</p>
+    <p class="muted">Tap a day to open it. 🎁 rows are bonuses.</p>
+  </section>
+
+  <section class="card" id="reportCard">
+    <div class="row no-print" style="justify-content:space-between">
+      <h2 style="margin:0; flex:2">📈 Monthly report</h2>
+      <select id="month" style="flex:1"></select>
+    </div>
+    <h2 class="print-only" id="reportPrintTitle"></h2>
+    <div class="report" id="report"></div>
+    <button class="btn secondary no-print" id="printReport" style="margin-top:12px">🖨️ Print report card</button>
   </section>
 
   <section class="card">
-    <details>
+    <details id="parentDetails">
       <summary>👨‍👩‍👧 Parent area</summary>
       <div id="parentLocked" style="margin-top:12px">
-        <div class="row"><input type="password" id="pinIn" placeholder="Parent PIN"><button class="btn small" id="unlock">Unlock</button></div>
-        <p class="muted">The first PIN you enter becomes the parent PIN.</p>
+        <div class="row"><input type="password" id="pinIn" placeholder="Parent PIN" inputmode="numeric"><button class="btn small" id="unlock">Unlock</button></div>
+        <p class="muted" id="pinHint">Enter a PIN to unlock.</p>
       </div>
       <div id="parentOpen" style="display:none; margin-top:12px">
+        <p class="muted">🔓 Unlocked: older days can be changed and bonus rows can be removed. <button class="btn small secondary" id="lockAgain">Lock again</button></p>
+
+        <h3>🎁 Kindness bonus</h3>
+        <div class="row">
+          <input type="text" id="bonusReason" placeholder="What for? e.g. helped clean up" style="flex:2">
+          <select id="bonusAmt"><option value="0.25">25¢</option><option value="0.5">50¢</option><option value="1">$1.00</option></select>
+          <button class="btn small" id="giveBonus">Give</button>
+        </div>
+
+        <h3>🎯 Savings goal</h3>
+        <div class="row">
+          <input type="text" id="goalName" placeholder="What is she saving for?" style="flex:2">
+          <input type="number" id="goalAmt" step="0.25" min="0" placeholder="$ amount">
+          <button class="btn small" id="saveGoal">Save goal</button>
+        </div>
+
         <h3>💵 Record a payout</h3>
         <div class="row">
           <input type="number" id="payAmt" step="0.25" min="0" placeholder="Amount in $">
           <button class="btn small" id="pay">Paid</button>
         </div>
         <div id="payouts" class="muted" style="margin-top:8px"></div>
+
+        <h3>🔑 Change parent PIN</h3>
+        <div class="row">
+          <input type="password" id="newPin" placeholder="New PIN" inputmode="numeric">
+          <button class="btn small secondary" id="changePin">Change</button>
+        </div>
 
         <h3>☁️ Account</h3>
         <p class="muted" id="where">Every save goes to the online database. Signed in as <b id="who"></b>.</p>
@@ -271,37 +350,55 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25 };
-const OLD_KEY = 'starCredits.v1';           // data saved by the earlier browser-only version
-const SETTINGS = 'starCredits.settings';    // parent PIN (this device only)
+const WEEK_BONUS = 0.50, WEEK_GOOD_DAYS = 5;
+const OLD_KEY = 'starCredits.v1';           // data saved by the first browser-only version
+const SETTINGS = 'starCredits.settings';    // old per-device parent PIN
 const $ = id => document.getElementById(id);
 
-let sb = null, user = null;
-let db = { entries: {}, payouts: [] };
-let settings = JSON.parse(localStorage.getItem(SETTINGS) || '{}');
+let sb = null, user = null, parentUnlocked = false;
+let db = { entries: {}, payouts: [], bonuses: [], settings: { goal_name: '', goal_amount: 0, pin_hash: '' } };
 let form = { ba: 0, exams: 0 };
+let S = null; // computed stats
 
 const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mondayOf = iso => { const d = new Date(iso + 'T12:00:00'); return addDays(iso, -((d.getDay() + 6) % 7)); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+const monthName = ym => new Date(ym + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const isLocked = date => date < addDays(today(), -1) && !parentUnlocked;
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('star-credits:' + pin));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
 function show(which) { ['setup', 'login', 'app'].forEach(id => $(id).hidden = id !== which); }
 
 // ---------- database ----------
 const toRow = (day, e) => ({ user_id: user.id, day, ba: e.ba, exams: e.exams, routine: e.routine, discipline: e.discipline, note: e.note || '', updated_at: new Date().toISOString() });
 
 async function loadAll() {
-  const [d, p] = await Promise.all([
+  const [d, p, b, s] = await Promise.all([
     sb.from('days').select('day, ba, exams, routine, discipline, note').order('day'),
-    sb.from('payouts').select('id, paid_on, amount').order('paid_on')
+    sb.from('payouts').select('id, paid_on, amount').order('paid_on'),
+    sb.from('bonuses').select('id, given_on, amount, reason').order('given_on'),
+    sb.from('family_settings').select('goal_name, goal_amount, pin_hash').limit(1)
   ]);
-  if (d.error) throw d.error;
-  if (p.error) throw p.error;
+  for (const r of [d, p]) if (r.error) throw r.error;
+  // bonuses / family_settings come from supabase/upgrade_2.sql; keep working without them
+  db.needsUpgrade = !!(b.error || s.error);
+  if (b.error) b.data = [];
+  if (s.error) s.data = [];
   db.entries = {};
   d.data.forEach(r => db.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note });
   db.payouts = p.data.map(r => ({ id: r.id, date: r.paid_on, amount: parseFloat(r.amount) }));
+  db.bonuses = b.data.map(r => ({ id: r.id, date: r.given_on, amount: parseFloat(r.amount), reason: r.reason }));
+  const st = s.data[0] || {};
+  db.settings = { goal_name: st.goal_name || '', goal_amount: parseFloat(st.goal_amount || 0), pin_hash: st.pin_hash || '' };
 }
 
 async function saveDays(map) {
@@ -317,7 +414,20 @@ async function addPayouts(list) {
   if (error) throw error;
 }
 
-// Move anything saved by the old browser-only version into the database, once.
+async function addBonuses(list) {
+  if (!list.length) return;
+  const { error } = await sb.from('bonuses').insert(list.map(b => ({ user_id: user.id, given_on: b.date, amount: b.amount, reason: b.reason || '' })));
+  if (error) throw error;
+}
+
+async function saveSettings(patch) {
+  const next = { ...db.settings, ...patch };
+  const { error } = await sb.from('family_settings').upsert({ user_id: user.id, ...next, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) throw error;
+  db.settings = next;
+}
+
+// Move anything saved by the first browser-only version into the database, once.
 async function migrateOldData() {
   const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
   if (!old) return;
@@ -329,6 +439,62 @@ async function migrateOldData() {
   if (Object.keys(newDays).length) toast(`Moved ${Object.keys(newDays).length} saved day(s) to the database`);
 }
 
+// ---------- numbers ----------
+function streakRuns(dates) { // longest run of consecutive good days within the given sorted dates
+  let best = 0, run = 0, prev = null;
+  for (const d of dates) {
+    if (dayTotal(db.entries[d]) > 0) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; prev = d; best = Math.max(best, run); }
+    else { run = 0; prev = null; }
+  }
+  return best;
+}
+
+function weekBonuses() { // +50¢ on the day the 5th good day of a Monday–Sunday week is saved
+  const byWeek = {};
+  Object.keys(db.entries).sort().forEach(d => { if (dayTotal(db.entries[d]) > 0) (byWeek[mondayOf(d)] ||= []).push(d); });
+  return Object.values(byWeek).filter(w => w.length >= WEEK_GOOD_DAYS)
+    .map(w => ({ date: w[WEEK_GOOD_DAYS - 1], amount: WEEK_BONUS, reason: `Great week! ${w.length} good days`, auto: true }));
+}
+
+function compute() {
+  const dates = Object.keys(db.entries).sort();
+  const days = dates.map(d => db.entries[d]);
+  const weekly = weekBonuses();
+  const allBonuses = [...db.bonuses, ...weekly];
+  const earned = sum(days, dayTotal) + sum(allBonuses, b => b.amount);
+  const paid = sum(db.payouts, p => p.amount);
+  const monday = mondayOf(today());
+  let streak = 0, d = db.entries[today()] && dayTotal(db.entries[today()]) > 0 ? today() : addDays(today(), -1);
+  while (db.entries[d] && dayTotal(db.entries[d]) > 0) { streak++; d = addDays(d, -1); }
+  return {
+    dates, weekly, allBonuses, earned, paid, balance: earned - paid, streak,
+    longest: streakRuns(dates),
+    week: sum(dates.filter(x => x >= monday), x => dayTotal(db.entries[x])) + sum(allBonuses.filter(b => b.date >= monday), b => b.amount),
+    weekGood: dates.filter(x => x >= monday && dayTotal(db.entries[x]) > 0).length,
+    best: dates.length ? Math.max(...days.map(dayTotal)) : 0,
+    days: dates.length, ba: sum(days, e => e.ba), papers: sum(days, e => e.exams),
+    routine: days.filter(e => e.routine).length, greatWeeks: weekly.length, kindness: db.bonuses.length
+  };
+}
+
+const BADGES = [
+  { icon: '🌱', name: 'First Step',        desc: 'Save your first day',          stat: 'days',       goal: 1 },
+  { icon: '🔥', name: 'Week of Fire',      desc: '7-day streak',                 stat: 'longest',    goal: 7 },
+  { icon: '🌟', name: 'Two-Week Star',     desc: '14-day streak',                stat: 'longest',    goal: 14 },
+  { icon: '🏰', name: 'Treehouse Legend',  desc: '30-day streak',                stat: 'longest',    goal: 30 },
+  { icon: '📘', name: 'Beast Explorer',    desc: '10 Beast Academy hours',       stat: 'ba',         goal: 10 },
+  { icon: '🦁', name: 'Beast Master',      desc: '50 Beast Academy hours',       stat: 'ba',         goal: 50 },
+  { icon: '👑', name: 'Beast Royalty',     desc: '100 Beast Academy hours',      stat: 'ba',         goal: 100 },
+  { icon: '🏆', name: 'First Paper',       desc: 'Solve 1 competition paper',    stat: 'papers',     goal: 1 },
+  { icon: '🥇', name: 'Problem Solver',    desc: 'Solve 10 competition papers',  stat: 'papers',     goal: 10 },
+  { icon: '🧠', name: 'Olympiad Champion', desc: 'Solve 50 competition papers',  stat: 'papers',     goal: 50 },
+  { icon: '🪥', name: 'Super Routine',     desc: '30 routine days',              stat: 'routine',    goal: 30 },
+  { icon: '🎉', name: 'Great Week',        desc: 'Earn a great-week bonus',      stat: 'greatWeeks', goal: 1 },
+  { icon: '🌈', name: 'Great Month',       desc: 'Earn 4 great-week bonuses',    stat: 'greatWeeks', goal: 4 },
+  { icon: '💖', name: 'Kind Heart',        desc: 'Get 5 kindness bonuses',       stat: 'kindness',   goal: 5 }
+];
+const earnedBadges = s => BADGES.filter(b => s[b.stat] >= b.goal).map(b => b.name);
+
 // ---------- screen ----------
 function loadDay(date) {
   const e = db.entries[date] || { ba: 0, exams: 0, routine: false, discipline: false, note: '' };
@@ -337,6 +503,11 @@ function loadDay(date) {
   $('routine').checked = e.routine; $('discipline').checked = e.discipline;
   $('note').value = e.note || '';
   $('save').textContent = db.entries[date] ? 'Update my day' : 'Save my day';
+  const locked = isLocked(date);
+  $('lockNote').hidden = !locked;
+  $('entryFields').classList.toggle('locked', locked);
+  $('entryFields').querySelectorAll('input, button').forEach(el => el.disabled = locked);
+  $('save').disabled = locked;
   updateDayTotal();
 }
 
@@ -348,21 +519,92 @@ function updateDayTotal() {
   $('dayTotal').className = t >= 0 ? 'pos' : 'neg-t';
 }
 
+function renderGoal() {
+  const { goal_name, goal_amount } = db.settings;
+  if (!goal_name || !(goal_amount > 0)) {
+    $('goalTitle').textContent = '🎯 Saving goal';
+    $('goalText').textContent = 'No goal yet. Ask a parent to set one in the Parent area!';
+    $('goalBar').style.width = '0%'; return;
+  }
+  const have = Math.max(0, S.balance), pct = Math.min(100, have / goal_amount * 100);
+  $('goalTitle').textContent = `🎯 Saving for: ${goal_name}`;
+  $('goalText').innerHTML = have >= goal_amount
+    ? `<b>🎉 Goal reached!</b> You have ${money(have)}. Time to talk to a parent!`
+    : `${money(have)} of ${money(goal_amount)}: only <b>${money(goal_amount - have)}</b> to go (${Math.round(pct)}%)`;
+  $('goalBar').style.width = pct + '%';
+}
+
+function renderBadges() {
+  $('badges').innerHTML = BADGES.map(b => {
+    const v = Math.min(S[b.stat], b.goal), got = v >= b.goal;
+    return `<div class="badge-item ${got ? 'got' : ''}" title="${esc(b.desc)}">
+      <div class="sticker">${b.icon}</div>
+      <div class="bn">${b.name}</div>
+      <div class="bd">${got ? 'Earned!' : `${v} / ${b.goal}`}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const rows = [
+    ...S.dates.map(d => ({ date: d, kind: 'day', sort: 1 })),
+    ...S.allBonuses.map(b => ({ date: b.date, kind: 'bonus', b, sort: 0 }))
+  ].sort((a, b) => b.date.localeCompare(a.date) || a.sort - b.sort);
+  $('history').innerHTML = rows.map(r => {
+    if (r.kind === 'bonus') {
+      const del = parentUnlocked && !r.b.auto ? ` <button class="x" data-bonus="${r.b.id}" title="Remove this bonus">✕</button>` : '';
+      return `<tr class="bonus-row"><td>${r.date}</td><td colspan="4">${r.b.auto ? '🎉' : '🎁'} ${esc(r.b.reason || 'Kindness bonus')}</td>
+        <td class="num pos">${money(r.b.amount)}${del}</td></tr>`;
+    }
+    const e = db.entries[r.date], tt = dayTotal(e);
+    return `<tr data-date="${r.date}" style="cursor:pointer">
+      <td>${r.date}${e.note ? ' <span class="badge" title="' + esc(e.note) + '">note</span>' : ''}</td>
+      <td class="num">${e.ba}</td><td class="num">${e.exams}</td>
+      <td>${e.routine ? '✅' : '—'}</td><td>${e.discipline ? '⚠️' : '👍'}</td>
+      <td class="num ${tt >= 0 ? 'pos' : 'neg-t'}">${money(tt)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">No days saved yet. Start today!</td></tr>';
+}
+
+function renderMonths() {
+  const months = new Set([today().slice(0, 7), ...S.dates.map(d => d.slice(0, 7)), ...db.bonuses.map(b => b.date.slice(0, 7))]);
+  const sel = $('month'), keep = sel.value || today().slice(0, 7);
+  sel.innerHTML = [...months].sort().reverse().map(m => `<option value="${m}">${monthName(m)}</option>`).join('');
+  sel.value = months.has(keep) ? keep : today().slice(0, 7);
+  renderReport();
+}
+
+function renderReport() {
+  const m = $('month').value;
+  const dates = S.dates.filter(d => d.startsWith(m)), days = dates.map(d => db.entries[d]);
+  const kind = db.bonuses.filter(b => b.date.startsWith(m)), weekly = S.weekly.filter(b => b.date.startsWith(m));
+  const earned = sum(days, dayTotal) + sum(kind, b => b.amount) + sum(weekly, b => b.amount);
+  const paid = sum(db.payouts.filter(p => p.date.startsWith(m)), p => p.amount);
+  const items = [
+    ['📅', 'Days logged', dates.length],
+    ['🌟', 'Good days', days.filter(e => dayTotal(e) > 0).length],
+    ['🔥', 'Longest streak', streakRuns(dates) + ' days'],
+    ['📘', 'Beast Academy', sum(days, e => e.ba) + ' hrs'],
+    ['🏆', 'Competition papers', sum(days, e => e.exams)],
+    ['🪥', 'Routine days', days.filter(e => e.routine).length],
+    ['⚠️', 'Discipline issues', days.filter(e => e.discipline).length],
+    ['🎉', 'Great weeks', weekly.length],
+    ['🎁', 'Kindness bonuses', kind.length],
+    ['💰', 'Earned', money(earned)],
+    ['💵', 'Paid out', money(paid)]
+  ];
+  $('reportPrintTitle').textContent = `⭐ Star Credits report card: ${monthName(m)}`;
+  $('report').innerHTML = items.map(([i, l, v]) => `<div class="ri"><div class="rv">${v}</div><div class="rl">${i} ${l}</div></div>`).join('');
+}
+
 function render() {
-  const dates = Object.keys(db.entries).sort().reverse();
-  const earned = dates.reduce((s, d) => s + dayTotal(db.entries[d]), 0);
-  const paid = db.payouts.reduce((s, p) => s + p.amount, 0);
-  $('balance').textContent = money(earned - paid);
-
-  const t = new Date(today() + 'T12:00:00');
-  const monday = addDays(today(), -((t.getDay() + 6) % 7));
-  $('week').textContent = money(dates.filter(d => d >= monday).reduce((s, d) => s + dayTotal(db.entries[d]), 0));
-
-  let streak = 0, d = db.entries[today()] ? today() : addDays(today(), -1);
-  while (db.entries[d] && dayTotal(db.entries[d]) > 0) { streak++; d = addDays(d, -1); }
-  $('streak').textContent = streak + ' 🔥';
-  drawFireflies(streak);
-  $('best').textContent = money(dates.length ? Math.max(...dates.map(d => dayTotal(db.entries[d]))) : 0);
+  S = compute();
+  $('balance').textContent = money(S.balance);
+  $('week').textContent = money(S.week);
+  $('weekLabel').textContent = S.weekGood >= WEEK_GOOD_DAYS ? 'This week 🎉 bonus earned!' : `This week · ${S.weekGood}/${WEEK_GOOD_DAYS} good days for bonus`;
+  $('streak').textContent = S.streak + ' 🔥';
+  $('best').textContent = money(S.best);
+  drawFireflies(S.streak);
+  renderGoal(); renderBadges(); renderHistory(); renderMonths();
 
   const days = [...Array(14)].map((_, i) => addDays(today(), i - 13));
   const vals = days.map(d => db.entries[d] ? dayTotal(db.entries[d]) : 0);
@@ -374,18 +616,10 @@ function render() {
       <div class="d">${d.slice(8)}</div>
     </div>`).join('');
 
-  $('history').innerHTML = dates.map(d => {
-    const e = db.entries[d], tt = dayTotal(e);
-    return `<tr data-date="${d}" style="cursor:pointer">
-      <td>${d}${e.note ? ' <span class="badge" title="' + esc(e.note) + '">note</span>' : ''}</td>
-      <td class="num">${e.ba}</td><td class="num">${e.exams}</td>
-      <td>${e.routine ? '✅' : '—'}</td><td>${e.discipline ? '⚠️' : '👍'}</td>
-      <td class="num ${tt >= 0 ? 'pos' : 'neg-t'}">${money(tt)}</td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="muted">No days saved yet. Start today!</td></tr>';
-
   $('payouts').innerHTML = db.payouts.length
     ? 'Paid so far: ' + db.payouts.slice().reverse().map(p => `${p.date} ${money(p.amount)}`).join(' · ')
     : 'No payouts yet.';
+  $('pinHint').textContent = db.settings.pin_hash ? 'Enter the parent PIN to unlock.' : 'No PIN yet: the first PIN you enter becomes the parent PIN (on all devices).';
 }
 
 // ---------- treehouse magic ----------
@@ -417,37 +651,21 @@ function showQuote() {
   $('quoteSub').textContent = 'Each firefly in the treehouse is one day of your streak. How many can you light up?';
 }
 
-// Stand-in for the database that saves on this device only.
-function localStore() {
-  const read = () => JSON.parse(localStorage.getItem(OLD_KEY) || 'null') || { entries: {}, payouts: [] };
-  const write = d => localStorage.setItem(OLD_KEY, JSON.stringify(d));
-  const ok = data => Promise.resolve({ data, error: null });
-  return {
-    isLocal: true,
-    from(table) {
-      const q = {
-        select: () => q,
-        order: () => {
-          const d = read();
-          return ok(table === 'days'
-            ? Object.entries(d.entries).map(([day, e]) => ({ day, ...e }))
-            : d.payouts.map((p, i) => ({ id: i + 1, paid_on: p.date, amount: p.amount })));
-        },
-        upsert: rows => { const d = read(); rows.forEach(r => d.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note }); write(d); return ok(null); },
-        insert: rows => { const d = read(); rows.forEach(r => d.payouts.push({ date: r.paid_on, amount: r.amount })); write(d); return ok(null); }
-      };
-      return q;
-    },
-    auth: { signOut: async () => {} }
-  };
-}
-
 async function enterApp(session) {
   user = session.user;
   if ($('who')) $('who').textContent = user.email;
   show('app');
-  try { await loadAll(); if (!sb.isLocal) await migrateOldData(); }
-  catch (e) { toast('Could not load data: ' + e.message); }
+  try { await loadAll(); await migrateOldData(); }
+  catch (e) { toast('Could not load data: ' + e.message, 6000); }
+  if (db.needsUpgrade) toast('Parent: run supabase/upgrade_2.sql in Supabase to turn on goals, bonuses and the shared PIN.', 7000);
+  render(); loadDay($('date').value);
+}
+
+function setParent(on) {
+  parentUnlocked = on;
+  $('parentLocked').style.display = on ? 'none' : 'block';
+  $('parentOpen').style.display = on ? 'block' : 'none';
+  $('pinIn').value = '';
   render(); loadDay($('date').value);
 }
 
@@ -458,23 +676,35 @@ document.querySelectorAll('.stepper button').forEach(b => b.onclick = () => {
 });
 ['routine', 'discipline'].forEach(id => $(id).onchange = updateDayTotal);
 $('date').onchange = () => loadDay($('date').value);
+$('month').onchange = renderReport;
 
 $('save').onclick = async () => {
   const date = $('date').value;
   if (!date) return toast('Pick a date first');
   if (date > today()) return toast("You can't save a future day");
-  const entry = current();
+  if (isLocked(date)) return toast('🔒 That day is locked. Ask a parent.');
+  const entry = current(), before = earnedBadges(S), hadWeek = S.weekly.length;
   $('save').disabled = true;
   try {
     await saveDays({ [date]: entry });
     db.entries[date] = entry; render(); loadDay(date);
+    const fresh = BADGES.filter(b => earnedBadges(S).includes(b.name) && !before.includes(b.name));
     const t = dayTotal(entry);
-    toast(t >= 0.75 ? `Amazing! ${money(t)} today 🌟` : t > 0 ? `Saved! ${money(t)} earned 👍` : 'Saved. Tomorrow is a new chance 💪');
+    if (fresh.length) toast(`🏅 New badge: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}!`, 4500);
+    else if (S.weekly.length > hadWeek) toast('🎉 Great week! +50¢ bonus earned!', 4500);
+    else toast(t >= 0.75 ? `Amazing! ${money(t)} today 🌟` : t > 0 ? `Saved! ${money(t)} earned 👍` : 'Saved. Tomorrow is a new chance 💪');
   } catch (e) { toast('Not saved. Check the internet and try again.'); }
-  $('save').disabled = false;
+  $('save').disabled = isLocked(date);
 };
 
-$('history').onclick = e => {
+$('history').onclick = async e => {
+  const x = e.target.closest('button[data-bonus]');
+  if (x) {
+    if (!parentUnlocked || !confirm('Remove this bonus?')) return;
+    const { error } = await sb.from('bonuses').delete().eq('id', x.dataset.bonus);
+    if (error) return toast('Not removed: ' + error.message);
+    await loadAll(); render(); return toast('Bonus removed');
+  }
   const tr = e.target.closest('tr[data-date]'); if (!tr) return;
   $('date').value = tr.dataset.date; loadDay(tr.dataset.date);
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -489,14 +719,44 @@ $('signIn').onclick = async () => {
 
 $('signOut').onclick = async () => {
   if (!confirm('Sign out of this device?')) return;
-  await sb.auth.signOut(); user = null; db = { entries: {}, payouts: [] }; show('login');
+  await sb.auth.signOut(); user = null; setParent(false); show('login');
 };
 
-$('unlock').onclick = () => {
-  const pin = $('pinIn').value; if (!pin) return;
-  if (!settings.pin) { settings.pin = pin; localStorage.setItem(SETTINGS, JSON.stringify(settings)); toast('Parent PIN set'); }
-  else if (pin !== settings.pin) return toast('Wrong PIN');
-  $('parentLocked').style.display = 'none'; $('parentOpen').style.display = 'block';
+$('unlock').onclick = async () => {
+  const pin = $('pinIn').value.trim(); if (!pin) return;
+  const h = await hashPin(pin);
+  if (!db.settings.pin_hash) {
+    const oldPin = JSON.parse(localStorage.getItem(SETTINGS) || '{}').pin;  // PIN from the earlier version
+    if (oldPin && pin !== oldPin) return toast('Wrong PIN');
+    try { await saveSettings({ pin_hash: h }); } catch (e) { return toast('Could not save PIN: ' + e.message); }
+    toast('Parent PIN saved for all devices');
+  } else if (h !== db.settings.pin_hash) return toast('Wrong PIN');
+  setParent(true);
+};
+$('lockAgain').onclick = () => { setParent(false); $('parentDetails').open = false; toast('Parent area locked'); };
+
+$('changePin').onclick = async () => {
+  const pin = $('newPin').value.trim();
+  if (pin.length < 4) return toast('Use at least 4 digits');
+  try { await saveSettings({ pin_hash: await hashPin(pin) }); $('newPin').value = ''; toast('PIN changed'); }
+  catch (e) { toast('Not changed: ' + e.message); }
+};
+
+$('giveBonus').onclick = async () => {
+  const reason = $('bonusReason').value.trim() || 'Kindness bonus';
+  const amount = parseFloat($('bonusAmt').value);
+  try {
+    await addBonuses([{ date: today(), amount, reason }]);
+    await loadAll(); render(); $('bonusReason').value = '';
+    toast(`🎁 ${money(amount)} bonus given: ${reason}`);
+  } catch (e) { toast('Not saved: ' + e.message); }
+};
+
+$('saveGoal').onclick = async () => {
+  const name = $('goalName').value.trim(), amt = Math.round(parseFloat($('goalAmt').value) * 100) / 100;
+  if (!name || !(amt > 0)) return toast('Enter what the goal is and the amount');
+  try { await saveSettings({ goal_name: name, goal_amount: amt }); render(); toast('🎯 Goal saved'); }
+  catch (e) { toast('Not saved: ' + e.message); }
 };
 
 $('pay').onclick = async () => {
@@ -509,8 +769,22 @@ $('pay').onclick = async () => {
   } catch (e) { toast('Not saved: ' + e.message); }
 };
 
+$('printReport').onclick = () => {
+  const z = document.documentElement.style.zoom;
+  document.documentElement.style.zoom = 1;
+  document.body.classList.add('print-report');
+  window.print();
+  document.body.classList.remove('print-report');
+  document.documentElement.style.zoom = z;
+};
+
 $('exportBtn').onclick = () => {
-  const data = { entries: db.entries, payouts: db.payouts.map(({ date, amount }) => ({ date, amount })) };
+  const data = {
+    entries: db.entries,
+    payouts: db.payouts.map(({ date, amount }) => ({ date, amount })),
+    bonuses: db.bonuses.map(({ date, amount, reason }) => ({ date, amount, reason })),
+    goal: { name: db.settings.goal_name, amount: db.settings.goal_amount }
+  };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `star-credits-${today()}.json`; a.click();
@@ -521,10 +795,13 @@ $('importFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!data.entries || !data.payouts) throw new Error('not a backup file');
-    if (!confirm('Add the days from this backup to the database? Days in the backup replace the same days already saved. Payouts already in the database are kept.')) return;
+    if (!confirm('Add this backup to the database? Days in the backup replace the same days already saved. Payouts and bonuses already in the database are kept.')) return;
     await saveDays(data.entries);
-    const have = new Set(db.payouts.map(p => p.date + '|' + p.amount));
-    await addPayouts(data.payouts.filter(p => !have.has(p.date + '|' + p.amount)));
+    const haveP = new Set(db.payouts.map(p => p.date + '|' + p.amount));
+    await addPayouts(data.payouts.filter(p => !haveP.has(p.date + '|' + p.amount)));
+    const haveB = new Set(db.bonuses.map(b => b.date + '|' + b.amount + '|' + b.reason));
+    await addBonuses((data.bonuses || []).filter(b => !haveB.has(b.date + '|' + b.amount + '|' + b.reason)));
+    if (data.goal && data.goal.name && !db.settings.goal_name) await saveSettings({ goal_name: data.goal.name, goal_amount: data.goal.amount });
     await loadAll(); render(); loadDay($('date').value); toast('Backup restored');
   } catch (err) { toast('Restore failed: ' + err.message); }
   e.target.value = '';
@@ -535,16 +812,7 @@ $('date').value = today(); $('date').max = today();
 showQuote(); drawFireflies(0);
 (async () => {
   const cfg = window.STAR_CONFIG || {};
-  if (!cfg.supabaseUrl || !cfg.supabaseKey) {
-    // Database not connected yet: keep the data on this device, in the old format,
-    // so it moves into the database automatically once config.js is filled in.
-    sb = localStore();
-    $('signOut').hidden = true;
-    const started = enterApp({ user: { id: 'local', email: 'this device' } });
-    $('where').textContent = 'The online database is not connected yet, so saves are kept in this browser only. Download a backup now and then.';
-    return started;
-  }
-  if (!window.supabase) return show('setup');
+  if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return show('setup');
   sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
   const { data } = await sb.auth.getSession();
   if (data.session) enterApp(data.session); else show('login');
