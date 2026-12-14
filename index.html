@@ -30,7 +30,7 @@
   .stepper span { min-width: 24px; text-align: center; font-weight: 700; font-size: 1.1rem; }
   input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); cursor: pointer; }
   .task.neg input[type=checkbox] { accent-color: var(--bad); }
-  input[type=date], input[type=text], input[type=password], input[type=number], textarea {
+  input[type=date], input[type=email], input[type=text], input[type=password], input[type=number], textarea {
     font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; width: 100%;
   }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -63,6 +63,20 @@
   <div class="sub">Do a little better every day!</div>
 </header>
 <main>
+  <section class="card" id="setup" hidden>
+    <h2>⚙️ Setup needed</h2>
+    <p>The database is not connected yet. Add the Supabase URL and key to <code>config.js</code> (see README).</p>
+  </section>
+
+  <section class="card" id="login" hidden>
+    <h2>🔐 Sign in</h2>
+    <p class="muted">Sign in once on this device with the family login. You will stay signed in.</p>
+    <input type="email" id="email" placeholder="Email" autocomplete="username" style="margin-bottom:8px">
+    <input type="password" id="password" placeholder="Password" autocomplete="current-password" style="margin-bottom:12px">
+    <button class="btn" id="signIn">Sign in</button>
+  </section>
+
+  <div id="app" hidden>
   <section class="stats">
     <div class="stat"><div class="v" id="balance">$0.00</div><div class="l">Balance to be paid</div></div>
     <div class="stat"><div class="v" id="week">$0.00</div><div class="l">This week</div></div>
@@ -131,15 +145,9 @@
         </div>
         <div id="payouts" class="muted" style="margin-top:8px"></div>
 
-        <h3>☁️ Save to GitHub (optional)</h3>
-        <p class="muted">Without this, data is kept only in this browser. With a GitHub token, every save is also written to <code>data.json</code> in your repo, so it is backed up and works on any device.</p>
-        <input type="text" id="ghRepo" placeholder="owner/repo, e.g. myname/star-credits" style="margin-bottom:8px">
-        <input type="password" id="ghToken" placeholder="Fine-grained token (Contents: read & write, this repo only)" style="margin-bottom:8px">
-        <div class="row">
-          <button class="btn small" id="ghSave">Save settings</button>
-          <button class="btn small secondary" id="ghPull">Load from GitHub</button>
-        </div>
-        <p class="muted" id="ghStatus"></p>
+        <h3>☁️ Account</h3>
+        <p class="muted">Every save goes to the online database. Signed in as <b id="who"></b>.</p>
+        <button class="btn small secondary" id="signOut">Sign out of this device</button>
 
         <h3>🗂️ Backup</h3>
         <div class="row">
@@ -149,27 +157,73 @@
       </div>
     </details>
   </section>
+  </div>
 </main>
 <div class="toast" id="toast"></div>
 
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25 };
-const KEY = 'starCredits.v1';
-const SETTINGS = 'starCredits.settings';
+const OLD_KEY = 'starCredits.v1';           // data saved by the earlier browser-only version
+const SETTINGS = 'starCredits.settings';    // parent PIN (this device only)
 const $ = id => document.getElementById(id);
 
-let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { entries: {}, payouts: [] };
+let sb = null, user = null;
+let db = { entries: {}, payouts: [] };
 let settings = JSON.parse(localStorage.getItem(SETTINGS) || '{}');
-let ghSha = null;
 let form = { ba: 0, exams: 0 };
 
 const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
+function show(which) { ['setup', 'login', 'app'].forEach(id => $(id).hidden = id !== which); }
 
+// ---------- database ----------
+const toRow = (day, e) => ({ user_id: user.id, day, ba: e.ba, exams: e.exams, routine: e.routine, discipline: e.discipline, note: e.note || '', updated_at: new Date().toISOString() });
+
+async function loadAll() {
+  const [d, p] = await Promise.all([
+    sb.from('days').select('day, ba, exams, routine, discipline, note').order('day'),
+    sb.from('payouts').select('id, paid_on, amount').order('paid_on')
+  ]);
+  if (d.error) throw d.error;
+  if (p.error) throw p.error;
+  db.entries = {};
+  d.data.forEach(r => db.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note });
+  db.payouts = p.data.map(r => ({ id: r.id, date: r.paid_on, amount: parseFloat(r.amount) }));
+}
+
+async function saveDays(map) {
+  const rows = Object.entries(map).map(([day, e]) => toRow(day, e));
+  if (!rows.length) return;
+  const { error } = await sb.from('days').upsert(rows, { onConflict: 'user_id,day' });
+  if (error) throw error;
+}
+
+async function addPayouts(list) {
+  if (!list.length) return;
+  const { error } = await sb.from('payouts').insert(list.map(p => ({ user_id: user.id, paid_on: p.date, amount: p.amount })));
+  if (error) throw error;
+}
+
+// Move anything saved by the old browser-only version into the database, once.
+async function migrateOldData() {
+  const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+  if (!old) return;
+  const newDays = Object.fromEntries(Object.entries(old.entries || {}).filter(([d]) => !db.entries[d]));
+  await saveDays(newDays);
+  if (!db.payouts.length) await addPayouts(old.payouts || []);
+  localStorage.removeItem(OLD_KEY);
+  await loadAll();
+  if (Object.keys(newDays).length) toast(`Moved ${Object.keys(newDays).length} saved day(s) to the database`);
+}
+
+// ---------- screen ----------
 function loadDay(date) {
   const e = db.entries[date] || { ba: 0, exams: 0, routine: false, discipline: false, note: '' };
   form.ba = e.ba; form.exams = e.exams;
@@ -180,9 +234,7 @@ function loadDay(date) {
   updateDayTotal();
 }
 
-function current() {
-  return { ba: form.ba, exams: form.exams, routine: $('routine').checked, discipline: $('discipline').checked, note: $('note').value.trim() };
-}
+const current = () => ({ ba: form.ba, exams: form.exams, routine: $('routine').checked, discipline: $('discipline').checked, note: $('note').value.trim() });
 
 function updateDayTotal() {
   const t = dayTotal(current());
@@ -196,18 +248,15 @@ function render() {
   const paid = db.payouts.reduce((s, p) => s + p.amount, 0);
   $('balance').textContent = money(earned - paid);
 
-  // week = Monday..Sunday containing today
   const t = new Date(today() + 'T12:00:00');
   const monday = addDays(today(), -((t.getDay() + 6) % 7));
   $('week').textContent = money(dates.filter(d => d >= monday).reduce((s, d) => s + dayTotal(db.entries[d]), 0));
 
-  // streak: consecutive days (ending today or yesterday) with a positive total
   let streak = 0, d = db.entries[today()] ? today() : addDays(today(), -1);
   while (db.entries[d] && dayTotal(db.entries[d]) > 0) { streak++; d = addDays(d, -1); }
   $('streak').textContent = streak + ' 🔥';
   $('best').textContent = money(dates.length ? Math.max(...dates.map(d => dayTotal(db.entries[d]))) : 0);
 
-  // bars
   const days = [...Array(14)].map((_, i) => addDays(today(), i - 13));
   const vals = days.map(d => db.entries[d] ? dayTotal(db.entries[d]) : 0);
   const max = Math.max(0.25, ...vals.map(Math.abs));
@@ -221,7 +270,7 @@ function render() {
   $('history').innerHTML = dates.map(d => {
     const e = db.entries[d], tt = dayTotal(e);
     return `<tr data-date="${d}" style="cursor:pointer">
-      <td>${d}${e.note ? ' <span class="badge" title="' + e.note.replace(/"/g, '&quot;') + '">note</span>' : ''}</td>
+      <td>${d}${e.note ? ' <span class="badge" title="' + esc(e.note) + '">note</span>' : ''}</td>
       <td class="num">${e.ba}</td><td class="num">${e.exams}</td>
       <td>${e.routine ? '✅' : '—'}</td><td>${e.discipline ? '⚠️' : '👍'}</td>
       <td class="num ${tt >= 0 ? 'pos' : 'neg-t'}">${money(tt)}</td></tr>`;
@@ -232,39 +281,13 @@ function render() {
     : 'No payouts yet.';
 }
 
-function persist() {
-  localStorage.setItem(KEY, JSON.stringify(db));
-  render();
-  if (settings.repo && settings.token) pushGitHub();
-}
-
-// ---------- GitHub sync (contents API, writes data.json) ----------
-const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
-const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));
-const ghUrl = () => `https://api.github.com/repos/${settings.repo}/contents/data.json`;
-const ghHeaders = () => ({ Authorization: `Bearer ${settings.token}`, Accept: 'application/vnd.github+json' });
-
-async function pullGitHub() {
-  const r = await fetch(ghUrl(), { headers: ghHeaders(), cache: 'no-store' });
-  if (r.status === 404) { ghSha = null; return null; }
-  if (!r.ok) throw new Error('GitHub ' + r.status);
-  const j = await r.json(); ghSha = j.sha;
-  return JSON.parse(b64d(j.content));
-}
-
-async function pushGitHub() {
-  try {
-    if (ghSha === null) { try { await pullGitHub(); } catch {} }
-    const body = { message: `Star credits update ${today()}`, content: b64e(JSON.stringify(db, null, 2)) };
-    if (ghSha) body.sha = ghSha;
-    let r = await fetch(ghUrl(), { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(body) });
-    if (r.status === 409 || r.status === 422) { await pullGitHub(); body.sha = ghSha; r = await fetch(ghUrl(), { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(body) }); }
-    if (!r.ok) throw new Error('GitHub ' + r.status);
-    ghSha = (await r.json()).content.sha;
-    $('ghStatus').textContent = 'Last saved to GitHub: ' + new Date().toLocaleString();
-  } catch (e) {
-    $('ghStatus').textContent = 'GitHub save failed (' + e.message + '). Data is still safe in this browser.';
-  }
+async function enterApp(session) {
+  user = session.user;
+  $('who').textContent = user.email;
+  show('app');
+  try { await loadAll(); await migrateOldData(); }
+  catch (e) { toast('Could not load data: ' + e.message); }
+  render(); loadDay($('date').value);
 }
 
 // ---------- events ----------
@@ -275,14 +298,19 @@ document.querySelectorAll('.stepper button').forEach(b => b.onclick = () => {
 ['routine', 'discipline'].forEach(id => $(id).onchange = updateDayTotal);
 $('date').onchange = () => loadDay($('date').value);
 
-$('save').onclick = () => {
+$('save').onclick = async () => {
   const date = $('date').value;
   if (!date) return toast('Pick a date first');
   if (date > today()) return toast("You can't save a future day");
-  db.entries[date] = current();
-  persist(); loadDay(date);
-  const t = dayTotal(db.entries[date]);
-  toast(t >= 0.75 ? `Amazing! ${money(t)} today 🌟` : t > 0 ? `Saved! ${money(t)} earned 👍` : 'Saved. Tomorrow is a new chance 💪');
+  const entry = current();
+  $('save').disabled = true;
+  try {
+    await saveDays({ [date]: entry });
+    db.entries[date] = entry; render(); loadDay(date);
+    const t = dayTotal(entry);
+    toast(t >= 0.75 ? `Amazing! ${money(t)} today 🌟` : t > 0 ? `Saved! ${money(t)} earned 👍` : 'Saved. Tomorrow is a new chance 💪');
+  } catch (e) { toast('Not saved. Check the internet and try again.'); }
+  $('save').disabled = false;
 };
 
 $('history').onclick = e => {
@@ -291,60 +319,65 @@ $('history').onclick = e => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
+$('signIn').onclick = async () => {
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) return toast('Sign in failed: ' + error.message);
+  $('password').value = '';
+  enterApp(data.session);
+};
+
+$('signOut').onclick = async () => {
+  if (!confirm('Sign out of this device?')) return;
+  await sb.auth.signOut(); user = null; db = { entries: {}, payouts: [] }; show('login');
+};
+
 $('unlock').onclick = () => {
   const pin = $('pinIn').value; if (!pin) return;
   if (!settings.pin) { settings.pin = pin; localStorage.setItem(SETTINGS, JSON.stringify(settings)); toast('Parent PIN set'); }
   else if (pin !== settings.pin) return toast('Wrong PIN');
   $('parentLocked').style.display = 'none'; $('parentOpen').style.display = 'block';
-  $('ghRepo').value = settings.repo || ''; $('ghToken').value = settings.token || '';
 };
 
-$('pay').onclick = () => {
-  const amt = parseFloat($('payAmt').value);
+$('pay').onclick = async () => {
+  const amt = Math.round(parseFloat($('payAmt').value) * 100) / 100;
   if (!(amt > 0)) return toast('Enter an amount');
-  db.payouts.push({ date: today(), amount: Math.round(amt * 100) / 100 });
-  $('payAmt').value = ''; persist(); toast(`Payout of ${money(amt)} recorded`);
-};
-
-$('ghSave').onclick = () => {
-  settings.repo = $('ghRepo').value.trim(); settings.token = $('ghToken').value.trim(); ghSha = null;
-  localStorage.setItem(SETTINGS, JSON.stringify(settings));
-  toast('Settings saved'); if (settings.repo && settings.token) pushGitHub();
-};
-
-$('ghPull').onclick = async () => {
   try {
-    const remote = await pullGitHub();
-    if (!remote) return toast('No data.json in the repo yet');
-    if (!confirm('Replace the data in this browser with the copy from GitHub?')) return;
-    db = remote; localStorage.setItem(KEY, JSON.stringify(db)); render(); loadDay($('date').value);
-    toast('Loaded from GitHub');
-  } catch (e) { toast('Load failed: ' + e.message); }
+    await addPayouts([{ date: today(), amount: amt }]);
+    await loadAll(); render();
+    $('payAmt').value = ''; toast(`Payout of ${money(amt)} recorded`);
+  } catch (e) { toast('Not saved: ' + e.message); }
 };
 
 $('exportBtn').onclick = () => {
+  const data = { entries: db.entries, payouts: db.payouts.map(({ date, amount }) => ({ date, amount })) };
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `star-credits-${today()}.json`; a.click();
 };
+
 $('importFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const data = JSON.parse(await f.text());
     if (!data.entries || !data.payouts) throw new Error('not a backup file');
-    if (!confirm('Replace current data with this backup?')) return;
-    db = data; persist(); loadDay($('date').value); toast('Backup restored');
+    if (!confirm('Add the days from this backup to the database? Days in the backup replace the same days already saved. Payouts already in the database are kept.')) return;
+    await saveDays(data.entries);
+    const have = new Set(db.payouts.map(p => p.date + '|' + p.amount));
+    await addPayouts(data.payouts.filter(p => !have.has(p.date + '|' + p.amount)));
+    await loadAll(); render(); loadDay($('date').value); toast('Backup restored');
   } catch (err) { toast('Restore failed: ' + err.message); }
+  e.target.value = '';
 };
 
 // ---------- start ----------
 $('date').value = today(); $('date').max = today();
-loadDay(today()); render();
-if (settings.repo && settings.token) pullGitHub().then(remote => {
-  if (remote && JSON.stringify(remote) !== JSON.stringify(db) && Object.keys(remote.entries).length >= Object.keys(db.entries).length) {
-    db = remote; localStorage.setItem(KEY, JSON.stringify(db)); render(); loadDay($('date').value);
-  }
-}).catch(() => {});
+(async () => {
+  const cfg = window.STAR_CONFIG || {};
+  if (!cfg.supabaseUrl || !cfg.supabaseKey || !window.supabase) return show('setup');
+  sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+  const { data } = await sb.auth.getSession();
+  if (data.session) enterApp(data.session); else show('login');
+})();
 </script>
 </body>
 </html>
