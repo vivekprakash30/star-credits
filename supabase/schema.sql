@@ -21,6 +21,10 @@ create table if not exists public.payouts (
   created_at timestamptz not null default now()
 );
 
+-- Only signed-in users may use the tables at all; visitors get nothing.
+grant select, insert, update, delete on public.days, public.payouts to authenticated;
+revoke all on public.days, public.payouts from anon;
+
 -- Privacy: a signed-in user can only see and change their own rows.
 -- Visitors who are not signed in can see nothing.
 alter table public.days    enable row level security;
