@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Star Credits</title>
+<style>
+  :root {
+    --bg: #fdf8f3; --card: #ffffff; --ink: #2b2b3a; --muted: #6b6b7b;
+    --accent: #7c5cff; --good: #1f9d6b; --bad: #d64545; --line: #ece6df;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 16px 8px; text-align: center; }
+  h1 { margin: 0; font-size: 1.7rem; }
+  .sub { color: var(--muted); margin-top: 4px; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 16px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 14px 0; }
+  .card h2 { margin: 0 0 12px; font-size: 1.15rem; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; }
+  .stat .v { font-size: 1.6rem; font-weight: 700; }
+  .stat .l { color: var(--muted); font-size: .85rem; }
+  .task { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .task:last-of-type { border-bottom: none; }
+  .task .name { font-weight: 600; }
+  .task .hint { color: var(--muted); font-size: .85rem; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #f5f1ff; font-size: 1.2rem; cursor: pointer; }
+  .stepper span { min-width: 24px; text-align: center; font-weight: 700; font-size: 1.1rem; }
+  input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); cursor: pointer; }
+  .task.neg input[type=checkbox] { accent-color: var(--bad); }
+  input[type=date], input[type=text], input[type=password], input[type=number], textarea {
+    font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; width: 100%;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .total { font-size: 1.3rem; font-weight: 700; text-align: center; margin: 14px 0 6px; }
+  .btn { background: var(--accent); color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; }
+  .btn.secondary { background: #efeaff; color: var(--accent); }
+  .btn.small { width: auto; padding: 8px 14px; font-size: .9rem; }
+  .pos { color: var(--good); } .neg-t { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-top: 8px; }
+  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar .b { width: 100%; background: var(--accent); border-radius: 6px 6px 0 0; min-height: 2px; }
+  .bar .b.neg { background: var(--bad); }
+  .bar .d { font-size: .72rem; color: var(--muted); margin-top: 4px; }
+  .bar .a { font-size: .72rem; margin-bottom: 2px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff2cc; font-size: .8rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⭐ My Star Credits</h1>
+  <div class="sub">Do a little better every day!</div>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat"><div class="v" id="balance">$0.00</div><div class="l">Balance to be paid</div></div>
+    <div class="stat"><div class="v" id="week">$0.00</div><div class="l">This week</div></div>
+    <div class="stat"><div class="v" id="streak">0 🔥</div><div class="l">Day streak</div></div>
+    <div class="stat"><div class="v" id="best">$0.00</div><div class="l">Best day</div></div>
+  </section>
+
+  <section class="card">
+    <h2>📝 Today's entry</h2>
+    <div class="row" style="margin-bottom:6px">
+      <label>Date <input type="date" id="date"></label>
+    </div>
+
+    <div class="task">
+      <div><div class="name">📘 Beast Academy</div><div class="hint">25¢ for each full hour</div></div>
+      <div class="stepper"><button data-k="ba" data-d="-1">−</button><span id="ba">0</span><button data-k="ba" data-d="1">+</button></div>
+    </div>
+    <div class="task">
+      <div><div class="name">🏆 Competition paper</div><div class="hint">Math Kangaroo, ICM, Olympiad… 25¢ each</div></div>
+      <div class="stepper"><button data-k="exams" data-d="-1">−</button><span id="exams">0</span><button data-k="exams" data-d="1">+</button></div>
+    </div>
+    <div class="task">
+      <div><div class="name">🪥 Daily routine</div><div class="hint">Brushed + restroom + read 15 min (all three) = 25¢</div></div>
+      <input type="checkbox" id="routine">
+    </div>
+    <div class="task neg">
+      <div><div class="name">⚠️ Discipline issue today</div><div class="hint">Tick if there was a discipline problem: −25¢</div></div>
+      <input type="checkbox" id="discipline">
+    </div>
+    <div style="margin-top:10px">
+      <input type="text" id="note" placeholder="Note (optional): what went well today?">
+    </div>
+
+    <div class="total">Today: <span id="dayTotal">$0.00</span></div>
+    <button class="btn" id="save">Save my day</button>
+  </section>
+
+  <section class="card">
+    <h2>📊 Last 14 days</h2>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="card">
+    <h2>📅 History</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Date</th><th class="num">BA hrs</th><th class="num">Papers</th><th>Routine</th><th>Discipline</th><th class="num">Earned</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+    <p class="muted">Tap a row to open that day and change it.</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>👨‍👩‍👧 Parent area</summary>
+      <div id="parentLocked" style="margin-top:12px">
+        <div class="row"><input type="password" id="pinIn" placeholder="Parent PIN"><button class="btn small" id="unlock">Unlock</button></div>
+        <p class="muted">The first PIN you enter becomes the parent PIN.</p>
+      </div>
+      <div id="parentOpen" style="display:none; margin-top:12px">
+        <h3>💵 Record a payout</h3>
+        <div class="row">
+          <input type="number" id="payAmt" step="0.25" min="0" placeholder="Amount in $">
+          <button class="btn small" id="pay">Paid</button>
+        </div>
+        <div id="payouts" class="muted" style="margin-top:8px"></div>
+
+        <h3>☁️ Save to GitHub (optional)</h3>
+        <p class="muted">Without this, data is kept only in this browser. With a GitHub token, every save is also written to <code>data.json</code> in your repo, so it is backed up and works on any device.</p>
+        <input type="text" id="ghRepo" placeholder="owner/repo, e.g. myname/star-credits" style="margin-bottom:8px">
+        <input type="password" id="ghToken" placeholder="Fine-grained token (Contents: read & write, this repo only)" style="margin-bottom:8px">
+        <div class="row">
+          <button class="btn small" id="ghSave">Save settings</button>
+          <button class="btn small secondary" id="ghPull">Load from GitHub</button>
+        </div>
+        <p class="muted" id="ghStatus"></p>
+
+        <h3>🗂️ Backup</h3>
+        <div class="row">
+          <button class="btn small secondary" id="exportBtn">Download backup</button>
+          <label class="btn small secondary" style="text-align:center">Restore backup<input type="file" id="importFile" accept=".json" hidden></label>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25 };
+const KEY = 'starCredits.v1';
+const SETTINGS = 'starCredits.settings';
+const $ = id => document.getElementById(id);
+
+let db = JSON.parse(localStorage.getItem(KEY) || 'null') || { entries: {}, payouts: [] };
+let settings = JSON.parse(localStorage.getItem(SETTINGS) || '{}');
+let ghSha = null;
+let form = { ba: 0, exams: 0 };
+
+const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+
+function loadDay(date) {
+  const e = db.entries[date] || { ba: 0, exams: 0, routine: false, discipline: false, note: '' };
+  form.ba = e.ba; form.exams = e.exams;
+  $('ba').textContent = e.ba; $('exams').textContent = e.exams;
+  $('routine').checked = e.routine; $('discipline').checked = e.discipline;
+  $('note').value = e.note || '';
+  $('save').textContent = db.entries[date] ? 'Update my day' : 'Save my day';
+  updateDayTotal();
+}
+
+function current() {
+  return { ba: form.ba, exams: form.exams, routine: $('routine').checked, discipline: $('discipline').checked, note: $('note').value.trim() };
+}
+
+function updateDayTotal() {
+  const t = dayTotal(current());
+  $('dayTotal').textContent = money(t);
+  $('dayTotal').className = t >= 0 ? 'pos' : 'neg-t';
+}
+
+function render() {
+  const dates = Object.keys(db.entries).sort().reverse();
+  const earned = dates.reduce((s, d) => s + dayTotal(db.entries[d]), 0);
+  const paid = db.payouts.reduce((s, p) => s + p.amount, 0);
+  $('balance').textContent = money(earned - paid);
+
+  // week = Monday..Sunday containing today
+  const t = new Date(today() + 'T12:00:00');
+  const monday = addDays(today(), -((t.getDay() + 6) % 7));
+  $('week').textContent = money(dates.filter(d => d >= monday).reduce((s, d) => s + dayTotal(db.entries[d]), 0));
+
+  // streak: consecutive days (ending today or yesterday) with a positive total
+  let streak = 0, d = db.entries[today()] ? today() : addDays(today(), -1);
+  while (db.entries[d] && dayTotal(db.entries[d]) > 0) { streak++; d = addDays(d, -1); }
+  $('streak').textContent = streak + ' 🔥';
+  $('best').textContent = money(dates.length ? Math.max(...dates.map(d => dayTotal(db.entries[d]))) : 0);
+
+  // bars
+  const days = [...Array(14)].map((_, i) => addDays(today(), i - 13));
+  const vals = days.map(d => db.entries[d] ? dayTotal(db.entries[d]) : 0);
+  const max = Math.max(0.25, ...vals.map(Math.abs));
+  $('bars').innerHTML = days.map((d, i) => `
+    <div class="bar" title="${d}: ${money(vals[i])}">
+      <div class="a">${vals[i] ? (vals[i] * 100).toFixed(0) + '¢' : ''}</div>
+      <div class="b ${vals[i] < 0 ? 'neg' : ''}" style="height:${Math.abs(vals[i]) / max * 85}%"></div>
+      <div class="d">${d.slice(8)}</div>
+    </div>`).join('');
+
+  $('history').innerHTML = dates.map(d => {
+    const e = db.entries[d], tt = dayTotal(e);
+    return `<tr data-date="${d}" style="cursor:pointer">
+      <td>${d}${e.note ? ' <span class="badge" title="' + e.note.replace(/"/g, '&quot;') + '">note</span>' : ''}</td>
+      <td class="num">${e.ba}</td><td class="num">${e.exams}</td>
+      <td>${e.routine ? '✅' : '—'}</td><td>${e.discipline ? '⚠️' : '👍'}</td>
+      <td class="num ${tt >= 0 ? 'pos' : 'neg-t'}">${money(tt)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">No days saved yet. Start today!</td></tr>';
+
+  $('payouts').innerHTML = db.payouts.length
+    ? 'Paid so far: ' + db.payouts.slice().reverse().map(p => `${p.date} ${money(p.amount)}`).join(' · ')
+    : 'No payouts yet.';
+}
+
+function persist() {
+  localStorage.setItem(KEY, JSON.stringify(db));
+  render();
+  if (settings.repo && settings.token) pushGitHub();
+}
+
+// ---------- GitHub sync (contents API, writes data.json) ----------
+const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));
+const ghUrl = () => `https://api.github.com/repos/${settings.repo}/contents/data.json`;
+const ghHeaders = () => ({ Authorization: `Bearer ${settings.token}`, Accept: 'application/vnd.github+json' });
+
+async function pullGitHub() {
+  const r = await fetch(ghUrl(), { headers: ghHeaders(), cache: 'no-store' });
+  if (r.status === 404) { ghSha = null; return null; }
+  if (!r.ok) throw new Error('GitHub ' + r.status);
+  const j = await r.json(); ghSha = j.sha;
+  return JSON.parse(b64d(j.content));
+}
+
+async function pushGitHub() {
+  try {
+    if (ghSha === null) { try { await pullGitHub(); } catch {} }
+    const body = { message: `Star credits update ${today()}`, content: b64e(JSON.stringify(db, null, 2)) };
+    if (ghSha) body.sha = ghSha;
+    let r = await fetch(ghUrl(), { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(body) });
+    if (r.status === 409 || r.status === 422) { await pullGitHub(); body.sha = ghSha; r = await fetch(ghUrl(), { method: 'PUT', headers: ghHeaders(), body: JSON.stringify(body) }); }
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    ghSha = (await r.json()).content.sha;
+    $('ghStatus').textContent = 'Last saved to GitHub: ' + new Date().toLocaleString();
+  } catch (e) {
+    $('ghStatus').textContent = 'GitHub save failed (' + e.message + '). Data is still safe in this browser.';
+  }
+}
+
+// ---------- events ----------
+document.querySelectorAll('.stepper button').forEach(b => b.onclick = () => {
+  const k = b.dataset.k; form[k] = Math.max(0, Math.min(12, form[k] + +b.dataset.d));
+  $(k).textContent = form[k]; updateDayTotal();
+});
+['routine', 'discipline'].forEach(id => $(id).onchange = updateDayTotal);
+$('date').onchange = () => loadDay($('date').value);
+
+$('save').onclick = () => {
+  const date = $('date').value;
+  if (!date) return toast('Pick a date first');
+  if (date > today()) return toast("You can't save a future day");
+  db.entries[date] = current();
+  persist(); loadDay(date);
+  const t = dayTotal(db.entries[date]);
+  toast(t >= 0.75 ? `Amazing! ${money(t)} today 🌟` : t > 0 ? `Saved! ${money(t)} earned 👍` : 'Saved. Tomorrow is a new chance 💪');
+};
+
+$('history').onclick = e => {
+  const tr = e.target.closest('tr[data-date]'); if (!tr) return;
+  $('date').value = tr.dataset.date; loadDay(tr.dataset.date);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+$('unlock').onclick = () => {
+  const pin = $('pinIn').value; if (!pin) return;
+  if (!settings.pin) { settings.pin = pin; localStorage.setItem(SETTINGS, JSON.stringify(settings)); toast('Parent PIN set'); }
+  else if (pin !== settings.pin) return toast('Wrong PIN');
+  $('parentLocked').style.display = 'none'; $('parentOpen').style.display = 'block';
+  $('ghRepo').value = settings.repo || ''; $('ghToken').value = settings.token || '';
+};
+
+$('pay').onclick = () => {
+  const amt = parseFloat($('payAmt').value);
+  if (!(amt > 0)) return toast('Enter an amount');
+  db.payouts.push({ date: today(), amount: Math.round(amt * 100) / 100 });
+  $('payAmt').value = ''; persist(); toast(`Payout of ${money(amt)} recorded`);
+};
+
+$('ghSave').onclick = () => {
+  settings.repo = $('ghRepo').value.trim(); settings.token = $('ghToken').value.trim(); ghSha = null;
+  localStorage.setItem(SETTINGS, JSON.stringify(settings));
+  toast('Settings saved'); if (settings.repo && settings.token) pushGitHub();
+};
+
+$('ghPull').onclick = async () => {
+  try {
+    const remote = await pullGitHub();
+    if (!remote) return toast('No data.json in the repo yet');
+    if (!confirm('Replace the data in this browser with the copy from GitHub?')) return;
+    db = remote; localStorage.setItem(KEY, JSON.stringify(db)); render(); loadDay($('date').value);
+    toast('Loaded from GitHub');
+  } catch (e) { toast('Load failed: ' + e.message); }
+};
+
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+  a.download = `star-credits-${today()}.json`; a.click();
+};
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.entries || !data.payouts) throw new Error('not a backup file');
+    if (!confirm('Replace current data with this backup?')) return;
+    db = data; persist(); loadDay($('date').value); toast('Backup restored');
+  } catch (err) { toast('Restore failed: ' + err.message); }
+};
+
+// ---------- start ----------
+$('date').value = today(); $('date').max = today();
+loadDay(today()); render();
+if (settings.repo && settings.token) pullGitHub().then(remote => {
+  if (remote && JSON.stringify(remote) !== JSON.stringify(db) && Object.keys(remote.entries).length >= Object.keys(db.entries).length) {
+    db = remote; localStorage.setItem(KEY, JSON.stringify(db)); render(); loadDay($('date').value);
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>
