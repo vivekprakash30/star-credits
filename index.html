@@ -70,6 +70,7 @@
   .task .hint { color: var(--muted); font-size: .85rem; }
   .stepper { display: flex; align-items: center; gap: 8px; }
   .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #e8f3ea; font-size: 1.2rem; cursor: pointer; }
+  .stepper small { margin-left: -4px; }
   .stepper span { min-width: 24px; text-align: center; font-weight: 700; font-size: 1.1rem; }
   input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); cursor: pointer; }
   .task.neg input[type=checkbox] { accent-color: var(--bad); }
@@ -245,6 +246,14 @@
       <div class="stepper"><button data-k="exams" data-d="-1">−</button><span id="exams">0</span><button data-k="exams" data-d="1">+</button></div>
     </div>
     <div class="task">
+      <div style="flex:1">
+        <div class="name">📚 Book reading</div><div class="hint">Which book, and how long? 25¢ for every 30 minutes</div>
+        <input type="text" id="book" list="bookList" maxlength="120" placeholder="Book title, e.g. Charlotte's Web" style="margin-top:6px">
+        <datalist id="bookList"></datalist>
+      </div>
+      <div class="stepper"><button data-k="read_min" data-d="-15">−</button><span id="read_min">0</span><button data-k="read_min" data-d="15">+</button><small class="muted">min</small></div>
+    </div>
+    <div class="task">
       <div><div class="name">🪥 Daily routine</div><div class="hint">Brushed + restroom + read 15 min (all three) = 25¢</div></div>
       <input type="checkbox" id="routine">
     </div>
@@ -276,7 +285,7 @@
     <h2>📅 History</h2>
     <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>Date</th><th class="num">BA hrs</th><th class="num">Papers</th><th>Routine</th><th>Discipline</th><th class="num">Earned</th></tr></thead>
+        <thead><tr><th>Date</th><th class="num">BA hrs</th><th class="num">Papers</th><th>Reading</th><th>Routine</th><th>Discipline</th><th class="num">Earned</th></tr></thead>
         <tbody id="history"></tbody>
       </table>
     </div>
@@ -290,6 +299,7 @@
     </div>
     <h2 class="print-only" id="reportPrintTitle"></h2>
     <div class="report" id="report"></div>
+    <div id="reportBooks"></div>
     <button class="btn secondary no-print" id="printReport" style="margin-top:12px">🖨️ Print report card</button>
   </section>
 
@@ -349,7 +359,8 @@
 <script src="config.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25 };
+const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25, read30: 0.25 };
+const MAX = { ba: 12, exams: 12, read_min: 600 };
 const WEEK_BONUS = 0.50, WEEK_GOOD_DAYS = 5;
 const OLD_KEY = 'starCredits.v1';           // data saved by the first browser-only version
 const SETTINGS = 'starCredits.settings';    // old per-device parent PIN
@@ -357,12 +368,13 @@ const $ = id => document.getElementById(id);
 
 let sb = null, user = null, parentUnlocked = false;
 let db = { entries: {}, payouts: [], bonuses: [], settings: { goal_name: '', goal_amount: 0, pin_hash: '' } };
-let form = { ba: 0, exams: 0 };
+let form = { ba: 0, exams: 0, read_min: 0 };
 let S = null; // computed stats
 
 const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
+const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + Math.floor((e.read_min || 0) / 30) * RATE.read30 + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : `${m}m`;
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const mondayOf = iso => { const d = new Date(iso + 'T12:00:00'); return addDays(iso, -((d.getDay() + 6) % 7)); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -379,22 +391,29 @@ function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.cl
 function show(which) { ['setup', 'login', 'app'].forEach(id => $(id).hidden = id !== which); }
 
 // ---------- database ----------
-const toRow = (day, e) => ({ user_id: user.id, day, ba: e.ba, exams: e.exams, routine: e.routine, discipline: e.discipline, note: e.note || '', updated_at: new Date().toISOString() });
+const toRow = (day, e) => {
+  const r = { user_id: user.id, day, ba: e.ba, exams: e.exams, routine: e.routine, discipline: e.discipline, note: e.note || '', updated_at: new Date().toISOString() };
+  if (!db.needsReadingUpgrade) { r.book = e.book || ''; r.read_min = e.read_min || 0; }
+  return r;
+};
 
 async function loadAll() {
-  const [d, p, b, s] = await Promise.all([
-    sb.from('days').select('day, ba, exams, routine, discipline, note').order('day'),
+  let [d, p, b, s] = await Promise.all([
+    sb.from('days').select('day, ba, exams, routine, discipline, note, book, read_min').order('day'),
     sb.from('payouts').select('id, paid_on, amount').order('paid_on'),
     sb.from('bonuses').select('id, given_on, amount, reason').order('given_on'),
     sb.from('family_settings').select('goal_name, goal_amount, pin_hash').limit(1)
   ]);
+  // book / read_min come from supabase/upgrade_3.sql; keep working without them
+  db.needsReadingUpgrade = !!d.error;
+  if (d.error) d = await sb.from('days').select('day, ba, exams, routine, discipline, note').order('day');
   for (const r of [d, p]) if (r.error) throw r.error;
   // bonuses / family_settings come from supabase/upgrade_2.sql; keep working without them
   db.needsUpgrade = !!(b.error || s.error);
   if (b.error) b.data = [];
   if (s.error) s.data = [];
   db.entries = {};
-  d.data.forEach(r => db.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note });
+  d.data.forEach(r => db.entries[r.day] = { ba: r.ba, exams: r.exams, routine: r.routine, discipline: r.discipline, note: r.note, book: r.book || '', read_min: r.read_min || 0 });
   db.payouts = p.data.map(r => ({ id: r.id, date: r.paid_on, amount: parseFloat(r.amount) }));
   db.bonuses = b.data.map(r => ({ id: r.id, date: r.given_on, amount: parseFloat(r.amount), reason: r.reason }));
   const st = s.data[0] || {};
@@ -473,6 +492,8 @@ function compute() {
     weekGood: dates.filter(x => x >= monday && dayTotal(db.entries[x]) > 0).length,
     best: dates.length ? Math.max(...days.map(dayTotal)) : 0,
     days: dates.length, ba: sum(days, e => e.ba), papers: sum(days, e => e.exams),
+    readMin: sum(days, e => e.read_min || 0),
+    books: new Set(days.filter(e => e.book).map(e => e.book.toLowerCase())).size,
     routine: days.filter(e => e.routine).length, greatWeeks: weekly.length, kindness: db.bonuses.length
   };
 }
@@ -488,6 +509,8 @@ const BADGES = [
   { icon: '🏆', name: 'First Paper',       desc: 'Solve 1 competition paper',    stat: 'papers',     goal: 1 },
   { icon: '🥇', name: 'Problem Solver',    desc: 'Solve 10 competition papers',  stat: 'papers',     goal: 10 },
   { icon: '🧠', name: 'Olympiad Champion', desc: 'Solve 50 competition papers',  stat: 'papers',     goal: 50 },
+  { icon: '📖', name: 'Bookworm',          desc: 'Read for 10 hours (600 min)',  stat: 'readMin',    goal: 600 },
+  { icon: '📚', name: 'Book Explorer',     desc: 'Read 5 different books',       stat: 'books',      goal: 5 },
   { icon: '🪥', name: 'Super Routine',     desc: '30 routine days',              stat: 'routine',    goal: 30 },
   { icon: '🎉', name: 'Great Week',        desc: 'Earn a great-week bonus',      stat: 'greatWeeks', goal: 1 },
   { icon: '🌈', name: 'Great Month',       desc: 'Earn 4 great-week bonuses',    stat: 'greatWeeks', goal: 4 },
@@ -497,9 +520,10 @@ const earnedBadges = s => BADGES.filter(b => s[b.stat] >= b.goal).map(b => b.nam
 
 // ---------- screen ----------
 function loadDay(date) {
-  const e = db.entries[date] || { ba: 0, exams: 0, routine: false, discipline: false, note: '' };
-  form.ba = e.ba; form.exams = e.exams;
-  $('ba').textContent = e.ba; $('exams').textContent = e.exams;
+  const e = db.entries[date] || { ba: 0, exams: 0, routine: false, discipline: false, note: '', book: '', read_min: 0 };
+  form.ba = e.ba; form.exams = e.exams; form.read_min = e.read_min || 0;
+  $('ba').textContent = e.ba; $('exams').textContent = e.exams; $('read_min').textContent = form.read_min;
+  $('book').value = e.book || '';
   $('routine').checked = e.routine; $('discipline').checked = e.discipline;
   $('note').value = e.note || '';
   $('save').textContent = db.entries[date] ? 'Update my day' : 'Save my day';
@@ -511,7 +535,7 @@ function loadDay(date) {
   updateDayTotal();
 }
 
-const current = () => ({ ba: form.ba, exams: form.exams, routine: $('routine').checked, discipline: $('discipline').checked, note: $('note').value.trim() });
+const current = () => ({ ba: form.ba, exams: form.exams, read_min: form.read_min, book: $('book').value.trim(), routine: $('routine').checked, discipline: $('discipline').checked, note: $('note').value.trim() });
 
 function updateDayTotal() {
   const t = dayTotal(current());
@@ -553,16 +577,17 @@ function renderHistory() {
   $('history').innerHTML = rows.map(r => {
     if (r.kind === 'bonus') {
       const del = parentUnlocked && !r.b.auto ? ` <button class="x" data-bonus="${r.b.id}" title="Remove this bonus">✕</button>` : '';
-      return `<tr class="bonus-row"><td>${r.date}</td><td colspan="4">${r.b.auto ? '🎉' : '🎁'} ${esc(r.b.reason || 'Kindness bonus')}</td>
+      return `<tr class="bonus-row"><td>${r.date}</td><td colspan="5">${r.b.auto ? '🎉' : '🎁'} ${esc(r.b.reason || 'Kindness bonus')}</td>
         <td class="num pos">${money(r.b.amount)}${del}</td></tr>`;
     }
     const e = db.entries[r.date], tt = dayTotal(e);
     return `<tr data-date="${r.date}" style="cursor:pointer">
       <td>${r.date}${e.note ? ' <span class="badge" title="' + esc(e.note) + '">note</span>' : ''}</td>
       <td class="num">${e.ba}</td><td class="num">${e.exams}</td>
+      <td>${e.read_min ? fmtMin(e.read_min) + (e.book ? ' · <i>' + esc(e.book) + '</i>' : '') : '—'}</td>
       <td>${e.routine ? '✅' : '—'}</td><td>${e.discipline ? '⚠️' : '👍'}</td>
       <td class="num ${tt >= 0 ? 'pos' : 'neg-t'}">${money(tt)}</td></tr>`;
-  }).join('') || '<tr><td colspan="6" class="muted">No days saved yet. Start today!</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="muted">No days saved yet. Start today!</td></tr>';
 }
 
 function renderMonths() {
@@ -585,6 +610,7 @@ function renderReport() {
     ['🔥', 'Longest streak', streakRuns(dates) + ' days'],
     ['📘', 'Beast Academy', sum(days, e => e.ba) + ' hrs'],
     ['🏆', 'Competition papers', sum(days, e => e.exams)],
+    ['📚', 'Reading', fmtMin(sum(days, e => e.read_min || 0))],
     ['🪥', 'Routine days', days.filter(e => e.routine).length],
     ['⚠️', 'Discipline issues', days.filter(e => e.discipline).length],
     ['🎉', 'Great weeks', weekly.length],
@@ -594,6 +620,12 @@ function renderReport() {
   ];
   $('reportPrintTitle').textContent = `⭐ Star Credits report card: ${monthName(m)}`;
   $('report').innerHTML = items.map(([i, l, v]) => `<div class="ri"><div class="rv">${v}</div><div class="rl">${i} ${l}</div></div>`).join('');
+  const books = {};
+  days.filter(e => e.book && e.read_min).forEach(e => { const k = e.book.trim(); books[k] = (books[k] || 0) + e.read_min; });
+  const list = Object.entries(books).sort((a, b) => b[1] - a[1]);
+  $('reportBooks').innerHTML = list.length
+    ? '<h3>📚 Books this month</h3><ul>' + list.map(([t, m]) => `<li><i>${esc(t)}</i>: ${fmtMin(m)}</li>`).join('') + '</ul>'
+    : '';
 }
 
 function render() {
@@ -605,6 +637,8 @@ function render() {
   $('best').textContent = money(S.best);
   drawFireflies(S.streak);
   renderGoal(); renderBadges(); renderHistory(); renderMonths();
+  const titles = [...new Set(S.dates.slice().reverse().map(d => (db.entries[d].book || '').trim()).filter(Boolean))];
+  $('bookList').innerHTML = titles.map(t => `<option value="${esc(t)}">`).join('');
 
   const days = [...Array(14)].map((_, i) => addDays(today(), i - 13));
   const vals = days.map(d => db.entries[d] ? dayTotal(db.entries[d]) : 0);
@@ -657,7 +691,8 @@ async function enterApp(session) {
   show('app');
   try { await loadAll(); await migrateOldData(); }
   catch (e) { toast('Could not load data: ' + e.message, 6000); }
-  if (db.needsUpgrade) toast('Parent: run supabase/upgrade_2.sql in Supabase to turn on goals, bonuses and the shared PIN.', 7000);
+  if (db.needsReadingUpgrade) toast('Parent: run supabase/upgrade_3.sql in Supabase so book reading can be saved.', 7000);
+  else if (db.needsUpgrade) toast('Parent: run supabase/upgrade_2.sql in Supabase to turn on goals, bonuses and the shared PIN.', 7000);
   render(); loadDay($('date').value);
 }
 
@@ -671,7 +706,7 @@ function setParent(on) {
 
 // ---------- events ----------
 document.querySelectorAll('.stepper button').forEach(b => b.onclick = () => {
-  const k = b.dataset.k; form[k] = Math.max(0, Math.min(12, form[k] + +b.dataset.d));
+  const k = b.dataset.k; form[k] = Math.max(0, Math.min(MAX[k], form[k] + +b.dataset.d));
   $(k).textContent = form[k]; updateDayTotal();
 });
 ['routine', 'discipline'].forEach(id => $(id).onchange = updateDayTotal);
@@ -683,6 +718,7 @@ $('save').onclick = async () => {
   if (!date) return toast('Pick a date first');
   if (date > today()) return toast("You can't save a future day");
   if (isLocked(date)) return toast('🔒 That day is locked. Ask a parent.');
+  if (form.read_min > 0 && !$('book').value.trim()) { $('book').focus(); return toast('📚 Which book did you read? Type the title.'); }
   const entry = current(), before = earnedBadges(S), hadWeek = S.weekly.length;
   $('save').disabled = true;
   try {

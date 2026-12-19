@@ -10,6 +10,7 @@ Live app: https://vivekprakash30.github.io/star-credits/
 | --- | --- |
 | Beast Academy: each full hour | +25¢ |
 | One competition paper (Math Kangaroo, ICM, Olympiad, …) | +25¢ each |
+| Book reading: book title + minutes read | +25¢ per 30 minutes |
 | Daily routine: brush + restroom + read 15 minutes (all three) | +25¢ |
 | Discipline issue that day | −25¢ |
 | Great week: 5+ good days (Mon–Sun) | +50¢ bonus, automatic |
@@ -32,7 +33,7 @@ Every save goes to a free **Supabase** database (PostgreSQL) online. Clearing th
 ## One-time setup
 
 1. Sign up at https://supabase.com and create a new project (free plan).
-2. In the project, open **SQL Editor → New query**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**. (Already set up before the extras? Run [`supabase/upgrade_2.sql`](supabase/upgrade_2.sql) instead.)
+2. In the project, open **SQL Editor → New query**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql) and press **Run**. (Already set up earlier? Run [`supabase/upgrade_2.sql`](supabase/upgrade_2.sql) and then [`supabase/upgrade_3.sql`](supabase/upgrade_3.sql) instead.)
 3. Open **Authentication → Users → Add user → Create new user**. Enter the family email and a password, and tick **Auto Confirm User**.
 4. Open **Project Settings → API** (or **API Keys**) and copy the **Project URL** and the **publishable / anon** key into [`config.js`](config.js). Never use the `secret` / `service_role` key.
 5. Commit and push. Open the app, sign in once on each device.
