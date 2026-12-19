@@ -247,7 +247,7 @@
     </div>
     <div class="task">
       <div style="flex:1">
-        <div class="name">📚 Book reading</div><div class="hint">Which book, and how long? 25¢ for every 30 minutes</div>
+        <div class="name">📚 Book reading</div><div class="hint">Just for fun: which book, and how long did you read?</div>
         <input type="text" id="book" list="bookList" maxlength="120" placeholder="Book title, e.g. Charlotte's Web" style="margin-top:6px">
         <datalist id="bookList"></datalist>
       </div>
@@ -359,7 +359,7 @@
 <script src="config.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25, read30: 0.25 };
+const RATE = { ba: 0.25, exams: 0.25, routine: 0.25, discipline: -0.25 };
 const MAX = { ba: 12, exams: 12, read_min: 600 };
 const WEEK_BONUS = 0.50, WEEK_GOOD_DAYS = 5;
 const OLD_KEY = 'starCredits.v1';           // data saved by the first browser-only version
@@ -373,7 +373,7 @@ let S = null; // computed stats
 
 const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toFixed(2);
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + Math.floor((e.read_min || 0) / 30) * RATE.read30 + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
+const dayTotal = e => e.ba * RATE.ba + e.exams * RATE.exams + (e.routine ? RATE.routine : 0) + (e.discipline ? RATE.discipline : 0);
 const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : `${m}m`;
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const mondayOf = iso => { const d = new Date(iso + 'T12:00:00'); return addDays(iso, -((d.getDay() + 6) % 7)); };

@@ -10,7 +10,6 @@ Live app: https://vivekprakash30.github.io/star-credits/
 | --- | --- |
 | Beast Academy: each full hour | +25¢ |
 | One competition paper (Math Kangaroo, ICM, Olympiad, …) | +25¢ each |
-| Book reading: book title + minutes read | +25¢ per 30 minutes |
 | Daily routine: brush + restroom + read 15 minutes (all three) | +25¢ |
 | Discipline issue that day | −25¢ |
 | Great week: 5+ good days (Mon–Sun) | +50¢ bonus, automatic |
@@ -23,6 +22,7 @@ The page shows the balance still to be paid, this week's total, the day streak (
 - **Savings goal:** a parent sets what she is saving for; a progress bar shows the balance against it.
 - **Badges:** 14 milestone badges (streaks, Beast Academy hours, papers, routine, great weeks, kindness).
 - **Locked past days:** today and yesterday are open; older days need the parent PIN.
+- **Book reading log:** book title and minutes read each day, just for fun (no credit; reading is already part of the routine). Shows in history, the monthly report and two reading badges.
 - **Monthly report:** totals per month, with a printable report card.
 - **Shared parent PIN:** stored (hashed) in the database, so it is the same on every device.
 
